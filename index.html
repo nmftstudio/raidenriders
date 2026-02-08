@@ -2,156 +2,1459 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>THE BUREAUCRAT'S MAZE // BRAZIL-CORE</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trámites Infinitos</title>
     <style>
-        :root { --neon-gold: #ffd700; --paper-gray: #b0b0b0; }
-        body { margin: 0; background: #1a1a1a; font-family: 'Courier New', monospace; overflow: hidden; color: var(--paper-gray); }
-        
-        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
-        
-        /* Brújula de Misión */
-        #mission-compass {
-            position: absolute; top: 20px; left: 20px; width: 120px; height: 120px;
-            background: rgba(0,0,0,0.7); border: 2px solid #555; border-radius: 50%;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
         }
-        #needle { width: 4px; height: 40px; background: var(--neon-gold); transition: transform 0.3s; border-radius: 2px; }
 
-        /* Modal Buscaminas */
-        #minesweeper-popup {
-            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            background: #2a2a2a; border: 4px solid #444; padding: 20px;
-            display: none; pointer-events: all; box-shadow: 0 0 100px #000;
+        body {
+            background: #1a1a2e;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+            color: #c5c6c7;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
         }
-        .grid { display: grid; gap: 2px; background: #111; padding: 5px; }
-        .cell { width: 30px; height: 30px; background: #3d3d3d; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-        .cell.rev { background: #b0b0b0; color: #111; }
 
-        canvas { display: block; image-rendering: pixelated; }
+        #gameContainer {
+            position: relative;
+            width: 960px;
+            height: 640px;
+            background: #0f0f1e;
+            border: 4px solid #3a3a4a;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+        }
+
+        #canvas {
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            background: #2a2a3e;
+        }
+
+        /* UI Superior */
+        #topUI {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: linear-gradient(180deg, #1a1a2e 0%, #16162e 100%);
+            border-bottom: 2px solid #3a3a4a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            z-index: 10;
+        }
+
+        #currentMission {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .mission-icon {
+            width: 36px;
+            height: 36px;
+            background: #4a4a6a;
+            border: 2px solid #6a6a8a;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .mission-text {
+            font-size: 14px;
+            color: #e8e8e8;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+        }
+
+        #menuButton {
+            width: 40px;
+            height: 40px;
+            background: #3a3a4a;
+            border: 2px solid #5a5a6a;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.2s;
+        }
+
+        #menuButton:hover {
+            background: #4a4a5a;
+            border-color: #7a7a8a;
+        }
+
+        .menu-line {
+            width: 20px;
+            height: 3px;
+            background: #c5c6c7;
+            border-radius: 2px;
+        }
+
+        /* Panel Lateral Desplegable */
+        #sidePanel {
+            position: absolute;
+            top: 60px;
+            right: -320px;
+            width: 320px;
+            height: calc(100% - 60px);
+            background: linear-gradient(90deg, #1a1a2e 0%, #16162e 100%);
+            border-left: 2px solid #3a3a4a;
+            transition: right 0.3s ease;
+            z-index: 20;
+            overflow-y: auto;
+        }
+
+        #sidePanel.open {
+            right: 0;
+        }
+
+        .panel-section {
+            border-bottom: 1px solid #2a2a3e;
+            padding: 20px;
+        }
+
+        .panel-section h3 {
+            color: #8a8a9a;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #3a3a4a;
+            padding-bottom: 8px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            font-size: 13px;
+        }
+
+        .stat-label {
+            color: #8a8a9a;
+        }
+
+        .stat-value {
+            color: #e8e8e8;
+            font-weight: bold;
+        }
+
+        /* Inventario */
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .inventory-slot {
+            aspect-ratio: 1;
+            background: #2a2a3e;
+            border: 2px solid #3a3a4a;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+        }
+
+        .inventory-slot:hover {
+            border-color: #6a6a8a;
+            background: #3a3a4e;
+        }
+
+        .inventory-slot.filled {
+            border-color: #5a7a8a;
+        }
+
+        .item-icon {
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+
+        .item-count {
+            font-size: 10px;
+            color: #8a8a9a;
+        }
+
+        .item-name {
+            position: absolute;
+            bottom: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+            white-space: nowrap;
+            display: none;
+            z-index: 100;
+        }
+
+        .inventory-slot:hover .item-name {
+            display: block;
+        }
+
+        /* Tareas */
+        .task-item {
+            background: #2a2a3e;
+            border-left: 3px solid #5a5a6a;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 0 4px 4px 0;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        .task-item.active {
+            border-left-color: #7a9aaa;
+            background: #3a3a4e;
+        }
+
+        .task-item.completed {
+            opacity: 0.5;
+            text-decoration: line-through;
+            border-left-color: #4a6a5a;
+        }
+
+        .task-number {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            background: #4a4a5a;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 20px;
+            font-size: 11px;
+            margin-right: 8px;
+        }
+
+        /* Diálogo */
+        #dialogue {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 700px;
+            background: linear-gradient(180deg, #1a1a2e 0%, #16162e 100%);
+            border: 3px solid #4a4a6a;
+            border-radius: 8px;
+            padding: 20px;
+            display: none;
+            z-index: 30;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.9);
+        }
+
+        #dialogue.active {
+            display: block;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateX(-50%) translateY(20px); opacity: 0; }
+            to { transform: translateX(-50%) translateY(0); opacity: 1; }
+        }
+
+        .dialogue-speaker {
+            color: #9a9aaa;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        .dialogue-text {
+            color: #e8e8e8;
+            line-height: 1.6;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .dialogue-continue {
+            text-align: right;
+            color: #7a7a8a;
+            font-size: 11px;
+            animation: blink 1.5s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Botón estilizado */
+        .btn {
+            background: linear-gradient(180deg, #4a4a5a 0%, #3a3a4a 100%);
+            color: #e8e8e8;
+            border: 2px solid #5a5a6a;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            border-radius: 4px;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn:hover {
+            background: linear-gradient(180deg, #5a5a6a 0%, #4a4a5a 100%);
+            border-color: #7a7a8a;
+        }
+
+        /* Buscaminas Modal */
+        #minesweeperModal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(180deg, #1a1a2e 0%, #16162e 100%);
+            border: 4px solid #4a4a6a;
+            padding: 30px;
+            z-index: 1000;
+            border-radius: 8px;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.9);
+        }
+
+        #minesweeperModal.active {
+            display: block;
+        }
+
+        .minesweeper-title {
+            text-align: center;
+            color: #e8e8e8;
+            font-size: 18px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .minesweeper-subtitle {
+            text-align: center;
+            color: #8a8a9a;
+            font-size: 12px;
+            margin-bottom: 20px;
+        }
+
+        .minesweeper-grid {
+            display: grid;
+            gap: 2px;
+            margin: 20px 0;
+            background: #0f0f1e;
+            padding: 4px;
+            border-radius: 4px;
+        }
+
+        .mine-cell {
+            width: 35px;
+            height: 35px;
+            background: linear-gradient(180deg, #4a4a5a 0%, #3a3a4a 100%);
+            border: 2px solid #5a5a6a;
+            cursor: pointer;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            transition: all 0.1s;
+            border-radius: 3px;
+        }
+
+        .mine-cell:hover:not(.revealed) {
+            background: linear-gradient(180deg, #5a5a6a 0%, #4a4a5a 100%);
+            border-color: #7a7a8a;
+        }
+
+        .mine-cell.revealed {
+            background: #2a2a3e;
+            border-color: #3a3a4a;
+            cursor: default;
+        }
+
+        .mine-cell.flagged {
+            background: linear-gradient(180deg, #6a5a5a 0%, #5a4a4a 100%);
+            border-color: #8a6a6a;
+        }
+
+        .mine-cell.mine {
+            background: #5a2a2a;
+            border-color: #8a4a4a;
+        }
+
+        #overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 999;
+        }
+
+        #overlay.active {
+            display: block;
+        }
+
+        /* Info de nivel */
+        #levelBadge {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #2a3a4a 0%, #1a2a3a 100%);
+            border: 2px solid #4a5a6a;
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 12px;
+            text-align: right;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .level-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #8a9aaa;
+            display: block;
+            line-height: 1;
+            margin-bottom: 4px;
+        }
+
+        .level-theme {
+            color: #6a7a8a;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Indicador de interacción */
+        .interact-prompt {
+            position: absolute;
+            background: rgba(26, 26, 46, 0.95);
+            border: 2px solid #6a6a8a;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            pointer-events: none;
+            animation: float 2s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        /* Transición de pantalla */
+        #screenTransition {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0f0f1e;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 100;
+        }
+
+        #screenTransition.active {
+            opacity: 1;
+        }
+
+        /* Scrollbar personalizado */
+        #sidePanel::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #sidePanel::-webkit-scrollbar-track {
+            background: #1a1a2e;
+        }
+
+        #sidePanel::-webkit-scrollbar-thumb {
+            background: #4a4a5a;
+            border-radius: 4px;
+        }
+
+        #sidePanel::-webkit-scrollbar-thumb:hover {
+            background: #5a5a6a;
+        }
     </style>
 </head>
 <body>
+    <div id="gameContainer">
+        <div id="topUI">
+            <div id="currentMission">
+                <div class="mission-icon">📋</div>
+                <div class="mission-text" id="missionText">Dirigirse a recepción</div>
+            </div>
+            <div id="menuButton" onclick="game.toggleMenu()">
+                <div class="menu-line"></div>
+                <div class="menu-line"></div>
+                <div class="menu-line"></div>
+            </div>
+        </div>
 
-<div id="ui-layer">
-    <div id="mission-compass">
-        <div id="needle"></div>
-        <div id="task-name" style="font-size: 10px; margin-top: 5px; text-align: center;">LOCALIZANDO...</div>
+        <canvas id="canvas" width="960" height="580"></canvas>
+
+        <div id="sidePanel">
+            <div class="panel-section">
+                <h3>Información</h3>
+                <div class="stat-row">
+                    <span class="stat-label">Expediente:</span>
+                    <span class="stat-value">#<span id="playerNumber">000001</span></span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Nivel:</span>
+                    <span class="stat-value"><span id="statLevel">1</span></span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Edificio:</span>
+                    <span class="stat-value"><span id="statTheme">Oficina Municipal</span></span>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">Sala actual:</span>
+                    <span class="stat-value"><span id="currentRoom">0, 0</span></span>
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h3>Inventario</h3>
+                <div class="inventory-grid" id="inventoryGrid">
+                    <!-- Se llena dinámicamente -->
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h3>Trámites</h3>
+                <div id="taskList">
+                    <!-- Se llena dinámicamente -->
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h3>Controles</h3>
+                <div style="font-size: 12px; line-height: 1.8; color: #8a8a9a;">
+                    <div>WASD / Flechas - Mover</div>
+                    <div>E - Interactuar</div>
+                    <div>ESC - Menú</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="dialogue">
+            <div class="dialogue-speaker" id="dialogueSpeaker">NPC</div>
+            <div class="dialogue-text" id="dialogueText"></div>
+            <div class="dialogue-continue">Presiona E para continuar...</div>
+        </div>
+
+        <div id="levelBadge">
+            <span class="level-number" id="levelNum">1</span>
+            <span class="level-theme" id="themeText">Oficina Municipal</span>
+        </div>
+
+        <div id="screenTransition"></div>
     </div>
-</div>
 
-<div id="minesweeper-popup">
-    <h3 style="margin-top:0; font-size: 14px;">FORMULARIO DE VALIDACIÓN 10-C</h3>
-    <div id="mine-grid" class="grid"></div>
-    <p style="font-size: 10px;">Encuentra los sellos sin detonar el archivo.</p>
-</div>
-
-<canvas id="gameCanvas"></canvas>
-
-<script>
-/**
- * CONSTANTES Y TEMÁTICAS (IA GENERATIVE MOCKUP)
- */
-const THEMES = [
-    { name: 'BRAZIL_CLASSIC', floor: '#4a4a4a', wall: '#2a2a2a', accent: '#666', npc: 'Gris', tasks: ['Sellar Póliza', 'Firma Triple'] },
-    { name: 'STADIUM_ROCK', floor: '#2a1a2e', wall: '#4b0082', accent: '#ff00ff', npc: 'Roadie', tasks: ['Pase VIP', 'Afinar Bajo'] },
-    { name: 'ZEN_PALACE', floor: '#e3d5b8', wall: '#8b4513', accent: '#ff4500', npc: 'Monje', tasks: ['Timbre Imperial', 'Té de Trámite'] },
-    { name: 'WILD_ZOO', floor: '#3a5a2a', wall: '#1a3a1a', accent: '#8db600', npc: 'Cuidador', tasks: ['Permiso Jirafa', 'Censo Aves'] }
-];
-
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
-let currentTheme = THEMES[0];
-let player = { x: 400, y: 300, targetX: 0, targetY: 0, room: 0 };
-let npcTarget = { x: 0, y: 0, name: "" };
-
-/**
- * MOTOR DE MUNDOS INFINITOS
- */
-function generateLevel() {
-    currentTheme = THEMES[Math.floor(Math.random() * THEMES.length)];
-    npcTarget = {
-        x: Math.random() * (canvas.width - 100) + 50,
-        y: Math.random() * (canvas.height - 100) + 50,
-        name: currentTheme.npc + " " + (Math.floor(Math.random()*99))
-    };
-    document.getElementById('task-name').innerText = currentTheme.tasks[0].toUpperCase();
-}
-
-/**
- * LÓGICA DEL MINIJUEGO "BUSCAMINAS" (SÍMBOLO DE LA BUROCRACIA)
- */
-function openMinesweeper() {
-    const popup = document.getElementById('minesweeper-popup');
-    popup.style.display = 'block';
-    const grid = document.getElementById('mine-grid');
-    grid.style.gridTemplateColumns = 'repeat(5, 30px)';
-    grid.innerHTML = '';
-    for(let i=0; i<25; i++) {
-        const cell = document.createElement('div');
-        cell.className = 'cell';
-        cell.onclick = () => {
-            cell.className = 'cell rev';
-            cell.innerText = Math.random() > 0.8 ? '💣' : '✔️';
-            if(cell.innerText === '✔️') setTimeout(() => { popup.style.display = 'none'; generateLevel(); }, 500);
-        };
-        grid.appendChild(cell);
-    }
-}
-
-/**
- * BUCLE PRINCIPAL
- */
-function update() {
-    // Brújula apunta al NPC
-    const angle = Math.atan2(npcTarget.y - player.y, npcTarget.x - player.x);
-    document.getElementById('needle').style.transform = `rotate(${angle + Math.PI/2}rad)`;
-
-    // Movimiento simple WASD
-    window.onkeydown = (e) => {
-        if(e.key === 'w') player.y -= 10;
-        if(e.key === 's') player.y += 10;
-        if(e.key === 'a') player.x -= 10;
-        if(e.key === 'd') player.x += 10;
-        
-        // Colisión con NPC
-        let dist = Math.hypot(player.x - npcTarget.x, player.y - npcTarget.y);
-        if(dist < 30) openMinesweeper();
-    };
-}
-
-function draw() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    // Fondo Edificio
-    ctx.fillStyle = currentTheme.floor;
-    ctx.fillRect(0,0, canvas.width, canvas.height);
+    <div id="overlay"></div>
     
-    // Dibujar Oficinas (Sombras de Brazil)
-    ctx.fillStyle = currentTheme.wall;
-    for(let i=0; i<5; i++) ctx.fillRect(i*250, 0, 40, canvas.height);
+    <div id="minesweeperModal">
+        <h2 class="minesweeper-title">Formulario de Verificación</h2>
+        <p class="minesweeper-subtitle">
+            Marque las casillas correctas para validar el documento
+        </p>
+        <div id="minesweeperGame"></div>
+        <div style="text-align: center; margin-top: 20px;">
+            <button class="btn" onclick="game.closeMinesweeper(false)">Cancelar</button>
+        </div>
+    </div>
 
-    // El Burócrata (Tú)
-    ctx.fillStyle = "white";
-    ctx.fillRect(player.x - 10, player.y - 10, 20, 20);
-    ctx.strokeStyle = "gold";
-    ctx.strokeRect(player.x - 12, player.y - 12, 24, 24);
+    <script>
+        const game = {
+            canvas: null,
+            ctx: null,
+            width: 960,
+            height: 580,
+            
+            // Sistema de pantallas estilo Zelda
+            roomWidth: 960,
+            roomHeight: 580,
+            currentRoom: { x: 0, y: 0 },
+            
+            player: {
+                x: 480,
+                y: 290,
+                size: 20,
+                speed: 4,
+                direction: 'down',
+                animFrame: 0,
+                animTimer: 0
+            },
 
-    // El Objetivo (Secretaria/Jefe)
-    ctx.fillStyle = "red";
-    ctx.beginPath();
-    ctx.arc(npcTarget.x, npcTarget.y, 15, 0, Math.PI*2);
-    ctx.fill();
-    ctx.fillStyle = "white";
-    ctx.font = "12px Courier";
-    ctx.fillText(npcTarget.name, npcTarget.x - 20, npcTarget.y - 25);
+            inventory: [],
+            maxInventorySlots: 12,
 
-    update();
-    requestAnimationFrame(draw);
-}
+            keys: {},
+            
+            level: 1,
+            theme: null,
+            
+            rooms: {},
+            tasks: [],
+            menuOpen: false,
+            
+            minesweeperActive: false,
+            minesweeperCallback: null,
 
-generateLevel();
-draw();
-</script>
+            themes: [
+                {
+                    name: 'Oficina Municipal',
+                    colors: { 
+                        wall: '#3a3a4a', 
+                        floor: '#4a4a5a', 
+                        accent: '#5a5a6a',
+                        dark: '#2a2a3a'
+                    },
+                    npcs: ['Secretario', 'Jefe de Área', 'Archivista', 'Recepcionista']
+                },
+                {
+                    name: 'Departamento Obsoleto',
+                    colors: { 
+                        wall: '#2a3a4a', 
+                        floor: '#3a4a5a', 
+                        accent: '#4a5a6a',
+                        dark: '#1a2a3a'
+                    },
+                    npcs: ['Escribiente', 'Supervisor', 'Catalogador', 'Portero']
+                },
+                {
+                    name: 'Registro Central',
+                    colors: { 
+                        wall: '#4a3a3a', 
+                        floor: '#5a4a4a', 
+                        accent: '#6a5a5a',
+                        dark: '#3a2a2a'
+                    },
+                    npcs: ['Registrador', 'Validador', 'Auditor', 'Custodio']
+                },
+                {
+                    name: 'Ministerio de Trámites',
+                    colors: { 
+                        wall: '#3a4a4a', 
+                        floor: '#4a5a5a', 
+                        accent: '#5a6a6a',
+                        dark: '#2a3a3a'
+                    },
+                    npcs: ['Ministro Adjunto', 'Subsecretario', 'Notario', 'Empleado']
+                },
+                {
+                    name: 'Archivo General',
+                    colors: { 
+                        wall: '#4a4a3a', 
+                        floor: '#5a5a4a', 
+                        accent: '#6a6a5a',
+                        dark: '#3a3a2a'
+                    },
+                    npcs: ['Archivero', 'Conservador', 'Indexador', 'Clasificador']
+                }
+            ],
+
+            items: [
+                { id: 'form_a', name: 'Formulario 27-A', icon: '📄' },
+                { id: 'form_b', name: 'Formulario 27-B', icon: '📋' },
+                { id: 'stamp_1', name: 'Sello Oficial', icon: '🔖' },
+                { id: 'stamp_2', name: 'Sello Temporal', icon: '🏷️' },
+                { id: 'ticket', name: 'Número de Turno', icon: '🎫' },
+                { id: 'id_card', name: 'Credencial', icon: '🪪' },
+                { id: 'coffee', name: 'Café Frío', icon: '☕' },
+                { id: 'pen', name: 'Bolígrafo', icon: '🖊️' },
+                { id: 'folder', name: 'Carpeta', icon: '📁' },
+                { id: 'stapler', name: 'Engrapadora', icon: '📎' }
+            ],
+
+            init() {
+                this.canvas = document.getElementById('canvas');
+                this.ctx = this.canvas.getContext('2d');
+                
+                window.addEventListener('keydown', (e) => {
+                    this.keys[e.key.toLowerCase()] = true;
+                    if (e.key.toLowerCase() === 'e') {
+                        if (document.getElementById('dialogue').classList.contains('active')) {
+                            this.closeDialogue();
+                        } else {
+                            this.interact();
+                        }
+                    }
+                    if (e.key === 'Escape') {
+                        this.toggleMenu();
+                    }
+                });
+                
+                window.addEventListener('keyup', (e) => {
+                    this.keys[e.key.toLowerCase()] = false;
+                });
+
+                this.generateLevel();
+                this.initInventory();
+                this.gameLoop();
+            },
+
+            initInventory() {
+                // Iniciar con algunos items
+                this.addItem('id_card');
+                this.updateInventoryUI();
+            },
+
+            addItem(itemId, count = 1) {
+                const existingItem = this.inventory.find(i => i.id === itemId);
+                if (existingItem) {
+                    existingItem.count += count;
+                } else if (this.inventory.length < this.maxInventorySlots) {
+                    const itemData = this.items.find(i => i.id === itemId);
+                    if (itemData) {
+                        this.inventory.push({
+                            ...itemData,
+                            count: count
+                        });
+                    }
+                }
+                this.updateInventoryUI();
+            },
+
+            updateInventoryUI() {
+                const grid = document.getElementById('inventoryGrid');
+                grid.innerHTML = '';
+                
+                for (let i = 0; i < this.maxInventorySlots; i++) {
+                    const slot = document.createElement('div');
+                    slot.className = 'inventory-slot';
+                    
+                    if (this.inventory[i]) {
+                        const item = this.inventory[i];
+                        slot.classList.add('filled');
+                        slot.innerHTML = `
+                            <div class="item-icon">${item.icon}</div>
+                            <div class="item-count">${item.count > 1 ? item.count : ''}</div>
+                            <div class="item-name">${item.name}</div>
+                        `;
+                    }
+                    
+                    grid.appendChild(slot);
+                }
+            },
+
+            generateLevel() {
+                this.theme = this.themes[(this.level - 1) % this.themes.length];
+                document.getElementById('levelNum').textContent = this.level;
+                document.getElementById('themeText').textContent = this.theme.name;
+                document.getElementById('statLevel').textContent = this.level;
+                document.getElementById('statTheme').textContent = this.theme.name;
+                
+                this.rooms = {};
+                this.tasks = [];
+                this.currentRoom = { x: 0, y: 0 };
+                
+                // Generar mapa de 3x3 habitaciones
+                for (let x = -1; x <= 1; x++) {
+                    for (let y = -1; y <= 1; y++) {
+                        this.generateRoom(x, y);
+                    }
+                }
+                
+                // Generar tareas
+                const taskTypes = [
+                    { type: 'queue', name: 'Hacer fila en recepción', icon: '👥' },
+                    { type: 'form', name: 'Completar formulario', icon: '📝' },
+                    { type: 'stamp', name: 'Obtener sello oficial', icon: '🔖' },
+                    { type: 'secretary', name: 'Solicitar turno', icon: '🗓️' },
+                    { type: 'office', name: 'Reunión con supervisor', icon: '💼' },
+                    { type: 'minesweeper', name: 'Verificar documento', icon: '✓' }
+                ];
+
+                for (let i = 0; i < 5; i++) {
+                    const task = taskTypes[i % taskTypes.length];
+                    const roomX = Math.floor(Math.random() * 3) - 1;
+                    const roomY = Math.floor(Math.random() * 3) - 1;
+                    
+                    this.tasks.push({
+                        ...task,
+                        completed: false,
+                        roomX: roomX,
+                        roomY: roomY
+                    });
+                }
+
+                // Tarea de salida siempre en 1,0
+                this.tasks.push({
+                    type: 'exit',
+                    name: 'Salir del edificio',
+                    icon: '🚪',
+                    completed: false,
+                    roomX: 1,
+                    roomY: 0
+                });
+
+                this.updateTaskList();
+                this.updateMissionText();
+            },
+
+            generateRoom(roomX, roomY) {
+                const key = `${roomX},${roomY}`;
+                const npcs = [];
+                const objects = [];
+                
+                // Generar NPCs aleatorios
+                const npcCount = Math.floor(Math.random() * 3) + 1;
+                for (let i = 0; i < npcCount; i++) {
+                    npcs.push({
+                        x: 200 + Math.random() * 560,
+                        y: 150 + Math.random() * 280,
+                        name: this.theme.npcs[Math.floor(Math.random() * this.theme.npcs.length)],
+                        dialogue: this.generateDialogue()
+                    });
+                }
+
+                // Generar objetos decorativos
+                const objectCount = Math.floor(Math.random() * 5) + 3;
+                for (let i = 0; i < objectCount; i++) {
+                    const types = ['desk', 'cabinet', 'plant', 'painting'];
+                    objects.push({
+                        x: 100 + Math.random() * 760,
+                        y: 100 + Math.random() * 380,
+                        type: types[Math.floor(Math.random() * types.length)],
+                        width: 60 + Math.random() * 40,
+                        height: 60 + Math.random() * 40
+                    });
+                }
+
+                this.rooms[key] = {
+                    npcs: npcs,
+                    objects: objects,
+                    visited: false
+                };
+            },
+
+            generateDialogue() {
+                const dialogues = [
+                    "El formulario debe estar sellado en triplicado.",
+                    "Vuelva mañana, hoy no es día de atención.",
+                    "¿Trajo el documento anexo?",
+                    "Esto va contra el reglamento sección 7, artículo 42.",
+                    "Necesito el visto bueno del departamento anterior.",
+                    "La máquina de sellos está descompuesta.",
+                    "Su número de expediente no coincide.",
+                    "Este trámite tarda de 6 a 8 semanas hábiles.",
+                    "Faltan dos firmas aquí.",
+                    "...",
+                    "Espere sentado, por favor.",
+                    "No es mi área de competencia."
+                ];
+                
+                return dialogues[Math.floor(Math.random() * dialogues.length)];
+            },
+
+            updateTaskList() {
+                const taskListDiv = document.getElementById('taskList');
+                taskListDiv.innerHTML = this.tasks.map((task, i) => {
+                    const isActive = i === this.tasks.findIndex(t => !t.completed);
+                    return `<div class="task-item ${task.completed ? 'completed' : ''} ${isActive ? 'active' : ''}">
+                        <span class="task-number">${i + 1}</span>${task.name}
+                    </div>`;
+                }).join('');
+            },
+
+            updateMissionText() {
+                const nextTask = this.tasks.find(t => !t.completed);
+                if (nextTask) {
+                    document.getElementById('missionText').textContent = nextTask.name;
+                    const icon = document.querySelector('.mission-icon');
+                    icon.textContent = nextTask.icon || '📋';
+                } else {
+                    document.getElementById('missionText').textContent = 'Todos los trámites completados';
+                }
+            },
+
+            toggleMenu() {
+                this.menuOpen = !this.menuOpen;
+                const panel = document.getElementById('sidePanel');
+                if (this.menuOpen) {
+                    panel.classList.add('open');
+                } else {
+                    panel.classList.remove('open');
+                }
+            },
+
+            interact() {
+                const interactRange = 80;
+                const room = this.rooms[`${this.currentRoom.x},${this.currentRoom.y}`];
+                
+                if (!room) return;
+
+                // Verificar NPCs
+                for (let npc of room.npcs) {
+                    const dist = Math.hypot(this.player.x - npc.x, this.player.y - npc.y);
+                    if (dist < interactRange) {
+                        this.showDialogue(npc.name, npc.dialogue);
+                        
+                        // Dar item aleatorio a veces
+                        if (Math.random() < 0.3) {
+                            const randomItem = this.items[Math.floor(Math.random() * this.items.length)];
+                            this.addItem(randomItem.id);
+                        }
+                        return;
+                    }
+                }
+
+                // Verificar tareas
+                const currentTask = this.tasks.find(t => 
+                    !t.completed && 
+                    t.roomX === this.currentRoom.x && 
+                    t.roomY === this.currentRoom.y
+                );
+
+                if (currentTask) {
+                    const taskNpc = room.npcs[0];
+                    if (taskNpc) {
+                        const dist = Math.hypot(this.player.x - taskNpc.x, this.player.y - taskNpc.y);
+                        if (dist < interactRange) {
+                            this.handleTaskInteraction(currentTask);
+                        }
+                    }
+                }
+            },
+
+            handleTaskInteraction(task) {
+                switch (task.type) {
+                    case 'queue':
+                    case 'secretary':
+                    case 'office':
+                        this.showDialogue('Empleado', task.type === 'queue' ? 
+                            'Tome este número de turno.' : 
+                            'Aquí está, puede continuar.');
+                        this.completeTask(task);
+                        if (task.type === 'queue') this.addItem('ticket');
+                        break;
+                    
+                    case 'form':
+                        this.showDialogue('Secretario', 'Complete este formulario, por favor.');
+                        this.addItem('form_a');
+                        this.completeTask(task);
+                        break;
+                    
+                    case 'stamp':
+                        this.showDialogue('Jefe', '¡Sello otorgado!');
+                        this.addItem('stamp_1');
+                        this.completeTask(task);
+                        break;
+                    
+                    case 'minesweeper':
+                        this.openMinesweeper(() => {
+                            this.completeTask(task);
+                            this.showDialogue('Verificador', 'Documento verificado correctamente.');
+                        });
+                        break;
+                    
+                    case 'exit':
+                        const incompleteTasks = this.tasks.filter(t => !t.completed && t.type !== 'exit');
+                        if (incompleteTasks.length > 0) {
+                            this.showDialogue('Guardia', 'No puede salir sin completar todos los trámites.');
+                        } else {
+                            this.nextLevel();
+                        }
+                        break;
+                }
+            },
+
+            completeTask(task) {
+                task.completed = true;
+                this.updateTaskList();
+                this.updateMissionText();
+            },
+
+            nextLevel() {
+                const transition = document.getElementById('screenTransition');
+                transition.classList.add('active');
+                
+                setTimeout(() => {
+                    this.level++;
+                    this.player.x = 480;
+                    this.player.y = 290;
+                    this.generateLevel();
+                    
+                    setTimeout(() => {
+                        transition.classList.remove('active');
+                        this.showDialogue('Sistema', 
+                            `Nivel ${this.level}: ${this.theme.name}. Sus documentos anteriores han caducado.`);
+                    }, 300);
+                }, 300);
+            },
+
+            showDialogue(speaker, text) {
+                const dialogue = document.getElementById('dialogue');
+                document.getElementById('dialogueSpeaker').textContent = speaker.toUpperCase();
+                document.getElementById('dialogueText').textContent = text;
+                dialogue.classList.add('active');
+            },
+
+            closeDialogue() {
+                document.getElementById('dialogue').classList.remove('active');
+            },
+
+            openMinesweeper(callback) {
+                this.minesweeperActive = true;
+                this.minesweeperCallback = callback;
+                document.getElementById('overlay').classList.add('active');
+                document.getElementById('minesweeperModal').classList.add('active');
+                this.initMinesweeper();
+            },
+
+            closeMinesweeper(won) {
+                this.minesweeperActive = false;
+                document.getElementById('overlay').classList.remove('active');
+                document.getElementById('minesweeperModal').classList.remove('active');
+                
+                if (won && this.minesweeperCallback) {
+                    this.minesweeperCallback();
+                    this.minesweeperCallback = null;
+                }
+            },
+
+            initMinesweeper() {
+                const size = 8;
+                const mines = 10;
+                const grid = [];
+                const gameDiv = document.getElementById('minesweeperGame');
+                
+                for (let i = 0; i < size * size; i++) {
+                    grid.push({
+                        mine: false,
+                        revealed: false,
+                        flagged: false,
+                        adjacent: 0
+                    });
+                }
+
+                let placedMines = 0;
+                while (placedMines < mines) {
+                    const pos = Math.floor(Math.random() * grid.length);
+                    if (!grid[pos].mine) {
+                        grid[pos].mine = true;
+                        placedMines++;
+                    }
+                }
+
+                for (let i = 0; i < size; i++) {
+                    for (let j = 0; j < size; j++) {
+                        if (!grid[i * size + j].mine) {
+                            let count = 0;
+                            for (let di = -1; di <= 1; di++) {
+                                for (let dj = -1; dj <= 1; dj++) {
+                                    const ni = i + di;
+                                    const nj = j + dj;
+                                    if (ni >= 0 && ni < size && nj >= 0 && nj < size) {
+                                        if (grid[ni * size + nj].mine) count++;
+                                    }
+                                }
+                            }
+                            grid[i * size + j].adjacent = count;
+                        }
+                    }
+                }
+
+                gameDiv.innerHTML = '';
+                gameDiv.className = 'minesweeper-grid';
+                gameDiv.style.gridTemplateColumns = `repeat(${size}, 35px)`;
+
+                grid.forEach((cell, index) => {
+                    const cellDiv = document.createElement('div');
+                    cellDiv.className = 'mine-cell';
+                    
+                    cellDiv.addEventListener('click', () => {
+                        if (cell.revealed || cell.flagged) return;
+                        
+                        if (cell.mine) {
+                            cellDiv.classList.add('mine');
+                            cellDiv.textContent = '💣';
+                            setTimeout(() => {
+                                alert('¡BOOM! Formulario rechazado.');
+                                this.closeMinesweeper(false);
+                            }, 100);
+                        } else {
+                            this.revealCell(grid, size, index, gameDiv);
+                            this.checkWin(grid);
+                        }
+                    });
+
+                    cellDiv.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        if (!cell.revealed) {
+                            cell.flagged = !cell.flagged;
+                            cellDiv.classList.toggle('flagged');
+                            cellDiv.textContent = cell.flagged ? '🚩' : '';
+                        }
+                    });
+
+                    gameDiv.appendChild(cellDiv);
+                });
+
+                this.minesweeperGrid = grid;
+                this.minesweeperSize = size;
+                this.minesweeperDiv = gameDiv;
+            },
+
+            revealCell(grid, size, index, gameDiv) {
+                const cell = grid[index];
+                if (cell.revealed || cell.flagged) return;
+                
+                cell.revealed = true;
+                const cellDiv = gameDiv.children[index];
+                cellDiv.classList.add('revealed');
+                
+                if (cell.adjacent > 0) {
+                    cellDiv.textContent = cell.adjacent;
+                    const colors = ['', '#4a9aea', '#5aba5a', '#ea4a4a', '#4a4aea', '#ba5a5a', '#4ababa', '#2a2a2a', '#8a8a8a'];
+                    cellDiv.style.color = colors[cell.adjacent];
+                } else {
+                    const i = Math.floor(index / size);
+                    const j = index % size;
+                    for (let di = -1; di <= 1; di++) {
+                        for (let dj = -1; dj <= 1; dj++) {
+                            const ni = i + di;
+                            const nj = j + dj;
+                            if (ni >= 0 && ni < size && nj >= 0 && nj < size) {
+                                this.revealCell(grid, size, ni * size + nj, gameDiv);
+                            }
+                        }
+                    }
+                }
+            },
+
+            checkWin(grid) {
+                const allSafeRevealed = grid.every(cell => cell.mine || cell.revealed);
+                if (allSafeRevealed) {
+                    setTimeout(() => {
+                        alert('¡Formulario aprobado!');
+                        this.closeMinesweeper(true);
+                    }, 100);
+                }
+            },
+
+            update() {
+                if (this.minesweeperActive || document.getElementById('dialogue').classList.contains('active')) {
+                    return;
+                }
+
+                const prevX = this.player.x;
+                const prevY = this.player.y;
+
+                // Movimiento
+                if (this.keys['w'] || this.keys['arrowup']) {
+                    this.player.y -= this.player.speed;
+                    this.player.direction = 'up';
+                }
+                if (this.keys['s'] || this.keys['arrowdown']) {
+                    this.player.y += this.player.speed;
+                    this.player.direction = 'down';
+                }
+                if (this.keys['a'] || this.keys['arrowleft']) {
+                    this.player.x -= this.player.speed;
+                    this.player.direction = 'left';
+                }
+                if (this.keys['d'] || this.keys['arrowright']) {
+                    this.player.x += this.player.speed;
+                    this.player.direction = 'right';
+                }
+
+                // Animación
+                if (prevX !== this.player.x || prevY !== this.player.y) {
+                    this.player.animTimer++;
+                    if (this.player.animTimer > 10) {
+                        this.player.animFrame = (this.player.animFrame + 1) % 2;
+                        this.player.animTimer = 0;
+                    }
+                }
+
+                // Colisiones con objetos
+                const room = this.rooms[`${this.currentRoom.x},${this.currentRoom.y}`];
+                if (room) {
+                    for (let obj of room.objects) {
+                        if (this.checkCollision(
+                            this.player.x - 10, this.player.y - 20, 20, 20,
+                            obj.x - obj.width/2, obj.y - obj.height/2, obj.width, obj.height
+                        )) {
+                            this.player.x = prevX;
+                            this.player.y = prevY;
+                        }
+                    }
+                }
+
+                // Transición entre pantallas
+                this.checkRoomTransition();
+
+                // Límites de la sala
+                this.player.x = Math.max(40, Math.min(this.roomWidth - 40, this.player.x));
+                this.player.y = Math.max(60, Math.min(this.roomHeight - 40, this.player.y));
+
+                // Actualizar UI de sala
+                document.getElementById('currentRoom').textContent = 
+                    `${this.currentRoom.x}, ${this.currentRoom.y}`;
+            },
+
+            checkCollision(x1, y1, w1, h1, x2, y2, w2, h2) {
+                return x1 < x2 + w2 &&
+                       x1 + w1 > x2 &&
+                       y1 < y2 + h2 &&
+                       y1 + h1 > y2;
+            },
+
+            checkRoomTransition() {
+                const transition = document.getElementById('screenTransition');
+                let newRoomX = this.currentRoom.x;
+                let newRoomY = this.currentRoom.y;
+                let newPlayerX = this.player.x;
+                let newPlayerY = this.player.y;
+
+                if (this.player.x < 40) {
+                    newRoomX--;
+                    newPlayerX = this.roomWidth - 60;
+                } else if (this.player.x > this.roomWidth - 40) {
+                    newRoomX++;
+                    newPlayerX = 60;
+                }
+
+                if (this.player.y < 60) {
+                    newRoomY--;
+                    newPlayerY = this.roomHeight - 60;
+                } else if (this.player.y > this.roomHeight - 40) {
+                    newRoomY++;
+                    newPlayerY = 80;
+                }
+
+                // Límites del edificio
+                if (newRoomX < -1 || newRoomX > 1 || newRoomY < -1 || newRoomY > 1) {
+                    this.player.x = Math.max(40, Math.min(this.roomWidth - 40, this.player.x));
+                    this.player.y = Math.max(60, Math.min(this.roomHeight - 40, this.player.y));
+                    return;
+                }
+
+                if (newRoomX !== this.currentRoom.x || newRoomY !== this.currentRoom.y) {
+                    transition.classList.add('active');
+                    
+                    setTimeout(() => {
+                        this.currentRoom.x = newRoomX;
+                        this.currentRoom.y = newRoomY;
+                        this.player.x = newPlayerX;
+                        this.player.y = newPlayerY;
+                        
+                        const room = this.rooms[`${newRoomX},${newRoomY}`];
+                        if (room && !room.visited) {
+                            room.visited = true;
+                        }
+                        
+                        setTimeout(() => {
+                            transition.classList.remove('active');
+                        }, 150);
+                    }, 150);
+                }
+            },
+
+            render() {
+                const ctx = this.ctx;
+                const colors = this.theme.colors;
+                
+                ctx.clearRect(0, 0, this.width, this.height);
+
+                // Fondo
+                ctx.fillStyle = colors.floor;
+                ctx.fillRect(0, 0, this.width, this.height);
+
+                // Patrón de piso
+                ctx.strokeStyle = colors.dark;
+                ctx.lineWidth = 1;
+                for (let x = 0; x < this.width; x += 60) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, this.height);
+                    ctx.stroke();
+                }
+                for (let y = 0; y < this.height; y += 60) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(this.width, y);
+                    ctx.stroke();
+                }
+
+                const room = this.rooms[`${this.currentRoom.x},${this.currentRoom.y}`];
+                if (!room) return;
+
+                // Dibujar objetos
+                room.objects.forEach(obj => {
+                    ctx.fillStyle = colors.accent;
+                    ctx.strokeStyle = colors.dark;
+                    ctx.lineWidth = 2;
+                    
+                    const x = obj.x - obj.width/2;
+                    const y = obj.y - obj.height/2;
+                    
+                    ctx.fillRect(x, y, obj.width, obj.height);
+                    ctx.strokeRect(x, y, obj.width, obj.height);
+                    
+                    // Detalles según tipo
+                    ctx.fillStyle = colors.dark;
+                    if (obj.type === 'desk') {
+                        ctx.fillRect(x + 5, y + 5, obj.width - 10, obj.height - 10);
+                    } else if (obj.type === 'cabinet') {
+                        ctx.fillRect(x + obj.width/2 - 2, y, 4, obj.height);
+                    }
+                });
+
+                // Dibujar NPCs
+                room.npcs.forEach(npc => {
+                    const dist = Math.hypot(this.player.x - npc.x, this.player.y - npc.y);
+                    
+                    // Escritorio
+                    ctx.fillStyle = '#5a4a4a';
+                    ctx.fillRect(npc.x - 30, npc.y, 60, 35);
+                    ctx.strokeStyle = colors.dark;
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(npc.x - 30, npc.y, 60, 35);
+                    
+                    // NPC
+                    ctx.fillStyle = '#6a7a8a';
+                    ctx.fillRect(npc.x - 12, npc.y - 35, 24, 35);
+                    
+                    // Cabeza
+                    ctx.fillStyle = '#9aaa9a';
+                    ctx.beginPath();
+                    ctx.arc(npc.x, npc.y - 40, 12, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Nombre
+                    ctx.fillStyle = '#c5c6c7';
+                    ctx.font = '10px Courier New';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(npc.name, npc.x, npc.y - 55);
+                    
+                    // Indicador de interacción
+                    if (dist < 80) {
+                        ctx.fillStyle = 'rgba(122, 154, 170, 0.6)';
+                        ctx.fillRect(npc.x - 25, npc.y + 45, 50, 18);
+                        ctx.fillStyle = '#e8e8e8';
+                        ctx.font = 'bold 11px Courier New';
+                        ctx.fillText('[E]', npc.x, npc.y + 57);
+                    }
+                });
+
+                // Dibujar marcador de salida si está en esta sala
+                const exitTask = this.tasks.find(t => t.type === 'exit');
+                if (exitTask && exitTask.roomX === this.currentRoom.x && exitTask.roomY === this.currentRoom.y) {
+                    const exitX = this.roomWidth - 100;
+                    const exitY = this.roomHeight / 2;
+                    
+                    ctx.fillStyle = '#4a6a5a';
+                    ctx.fillRect(exitX - 40, exitY - 60, 80, 100);
+                    ctx.fillStyle = '#2a4a3a';
+                    ctx.fillRect(exitX - 35, exitY - 55, 70, 90);
+                    
+                    ctx.fillStyle = '#c5c6c7';
+                    ctx.font = 'bold 14px Courier New';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('SALIDA', exitX, exitY - 70);
+                    
+                    const dist = Math.hypot(this.player.x - exitX, this.player.y - exitY);
+                    if (dist < 80) {
+                        ctx.fillStyle = 'rgba(74, 106, 90, 0.6)';
+                        ctx.fillRect(exitX - 25, exitY + 50, 50, 18);
+                        ctx.fillStyle = '#e8e8e8';
+                        ctx.font = 'bold 11px Courier New';
+                        ctx.fillText('[E]', exitX, exitY + 62);
+                    }
+                }
+
+                // Dibujar jugador
+                this.drawPlayer(ctx);
+
+                // Paredes (bordes de la sala)
+                ctx.fillStyle = colors.wall;
+                ctx.fillRect(0, 0, this.width, 20); // Superior
+                ctx.fillRect(0, this.height - 20, this.width, 20); // Inferior
+                ctx.fillRect(0, 0, 20, this.height); // Izquierda
+                ctx.fillRect(this.width - 20, 0, 20, this.height); // Derecha
+            },
+
+            drawPlayer(ctx) {
+                const x = this.player.x;
+                const y = this.player.y;
+                const size = this.player.size;
+                
+                // Sombra
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.beginPath();
+                ctx.ellipse(x, y + 2, size/2, size/4, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Cuerpo
+                ctx.fillStyle = '#5a6a7a';
+                ctx.fillRect(x - size/2, y - size, size, size);
+                
+                // Cabeza
+                ctx.fillStyle = '#8a9a8a';
+                ctx.beginPath();
+                ctx.arc(x, y - size - 8, 8, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Ojos
+                ctx.fillStyle = '#3a3a4a';
+                const eyeOffset = 3;
+                ctx.fillRect(x - eyeOffset, y - size - 10, 2, 2);
+                ctx.fillRect(x + eyeOffset - 2, y - size - 10, 2, 2);
+                
+                // Brazos
+                ctx.fillStyle = '#6a7a8a';
+                const armOffset = this.player.animFrame * 2;
+                ctx.fillRect(x - size/2 - 4, y - size + 4 + armOffset, 4, size/2);
+                ctx.fillRect(x + size/2, y - size + 4 - armOffset, 4, size/2);
+                
+                // Piernas
+                const legOffset = this.player.animFrame * 3;
+                ctx.fillRect(x - size/3, y - size/2 + legOffset, size/3 - 2, size/2);
+                ctx.fillRect(x + 2, y - size/2 - legOffset, size/3 - 2, size/2);
+            },
+
+            gameLoop() {
+                this.update();
+                this.render();
+                requestAnimationFrame(() => this.gameLoop());
+            }
+        };
+
+        window.onload = () => game.init();
+    </script>
 </body>
 </html>
